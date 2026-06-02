@@ -1,0 +1,708 @@
+{
+  "info": {
+    "_postman_id": "b1f2c3d4-0000-4a5b-8c9d-mockpayment01",
+    "name": "Mock Payment Service",
+    "description": "Mock payment gateway for API-testing practice. Set the `baseUrl` variable to your host (local or Render).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "ORD-1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Happy path",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create payment - success",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{orderId}}\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pre-request generates a unique order_id so this is re-runnable."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"orderId\", \"ORD-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"SUCCESS\", () => pm.expect(pm.response.json().status).to.eql(\"SUCCESS\"));",
+                  "pm.test(\"has txn\", () => pm.expect(pm.response.json().transaction_id).to.match(/^TXN-/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create payment - valid signature",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{sigOrderId}}\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\",\n  \"signature\": \"{{signature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "HMAC-SHA256 over order_id|amount|currency, computed in the pre-request script."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var id = \"ORD-SIG-\" + Date.now();",
+                  "pm.collectionVariables.set(\"sigOrderId\", id);",
+                  "var sig = CryptoJS.HmacSHA256(id + \"|1550000|VND\", \"test_secret_key_123\").toString();",
+                  "pm.collectionVariables.set(\"signature\", sig);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create payment - idempotent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "demo-key-001"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-IDEM-1\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Send twice with the same Idempotency-Key: the second call replays the first response (same transaction_id), no double charge."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get payment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "{{orderId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"card masked\", () => pm.expect(pm.response.json().card_masked).to.include(\"*\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List payments (filter SUCCESS)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?status=SUCCESS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "SUCCESS"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refund payment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/{{orderId}}/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "{{orderId}}",
+                "refund"
+              ]
+            },
+            "description": "Only a SUCCESS payment can be refunded; status becomes CANCELLED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"CANCELLED\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative tests",
+      "item": [
+        {
+          "name": "Declined card (4000...)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-DECLINE\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4000000000000002\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"FAILED\", () => pm.expect(pm.response.json().status).to.eql(\"FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Luhn failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-BADLUHN\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111112\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Luhn msg\", () => pm.expect(pm.response.json().message).to.include(\"Luhn\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Expired card",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-EXP\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"01/20\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"FAILED\", () => pm.expect(pm.response.json().status).to.eql(\"FAILED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid month (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-BADMONTH\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"13/25\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Amount mismatch (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-MISMATCH\",\n  \"amount\": 999,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid email (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-EMAIL\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"not-an-email\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid phone (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-PHONE\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"123\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Empty items (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-NOITEMS\",\n  \"amount\": 1,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid signature (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"ORD-BADSIG\",\n  \"amount\": 1550000,\n  \"currency\": \"VND\",\n  \"description\": \"Thanh toan mua giay Sneaker\",\n  \"payment_method\": \"credit_card\",\n  \"payment_details\": {\n    \"card_number\": \"4111111111111111\",\n    \"card_holder_name\": \"NGUYEN VAN A\",\n    \"expiration_date\": \"12/28\",\n    \"cvv\": \"123\"\n  },\n  \"customer\": {\n    \"customer_id\": \"CUST-7721\",\n    \"name\": \"Nguyen Van A\",\n    \"email\": \"vana@email.com\",\n    \"phone\": \"0901234567\"\n  },\n  \"items\": [\n    {\n      \"item_id\": \"PROD-001\",\n      \"item_name\": \"Giay Sneaker\",\n      \"quantity\": 1,\n      \"price\": 1550000\n    }\n  ],\n  \"return_url\": \"https://myshop.com/success\",\n  \"cancel_url\": \"https://myshop.com/cancel\",\n  \"signature\": \"deadbeef\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

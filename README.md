@@ -15,6 +15,11 @@ uvicorn main:app --reload --port 8000
 pytest test_payments.py -v   # deps already in requirements.txt
 ```
 
+## Postman
+Import `collection.json` (Collection v2.1.0). Set the `baseUrl` variable to your host
+(default `http://localhost:8000`). Includes a **Happy path** folder (chained create→get→refund,
+auto-generated `orderId`, in-script HMAC signature, idempotency) and a **Negative tests** folder.
+
 ## Endpoints
 | Method | Path | Purpose |
 |---|---|---|
