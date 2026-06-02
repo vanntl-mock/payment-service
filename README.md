@@ -4,7 +4,7 @@ A fake payment gateway for practicing API testing. In-memory, no real DB, resets
 
 ## Run
 ```bash
-pip install fastapi uvicorn pydantic email-validator
+pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 - Swagger UI: http://localhost:8000/docs
@@ -12,8 +12,7 @@ uvicorn main:app --reload --port 8000
 
 ## Run tests
 ```bash
-pip install pytest httpx
-pytest test_payments.py -v
+pytest test_payments.py -v   # deps already in requirements.txt
 ```
 
 ## Endpoints
@@ -23,7 +22,10 @@ pytest test_payments.py -v
 | POST | `/api/v1/payments` | create a payment |
 | GET  | `/api/v1/payments/{order_id}` | fetch one (card masked) |
 | GET  | `/api/v1/payments?status=SUCCESS` | list / filter |
-| POST | `/api/v1/payments/{order_id}/refund` | refund a SUCCESS payment |
+| POST | `/api/v1/payments/{order_id}/refund` | refund a SUCCESS payment → status `CANCELLED` |
+
+Create returns **201** with `{transaction_id, order_id, status, amount, currency, message, created_at}`.
+A card that fails Luhn/expiry/issuer checks still returns **201** with `status: FAILED` (business outcome, not an HTTP error).
 
 ## Test-card behavior (deterministic — good for assertions)
 - `4111111111111111` → **SUCCESS** (passes Luhn)
@@ -62,6 +64,11 @@ curl http://localhost:8000/api/v1/payments/ORD-1
 
 # refund
 curl -X POST http://localhost:8000/api/v1/payments/ORD-1/refund
+
+# idempotent create — same key replays the first response, no double charge
+curl -X POST http://localhost:8000/api/v1/payments \
+  -H "Content-Type: application/json" -H "Idempotency-Key: abc-123" \
+  -d '{...same body as above...}'
 ```
 
 ## Idempotency
